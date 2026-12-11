@@ -1220,6 +1220,25 @@ go();document.addEventListener('DOMContentLoaded',go);
           <div class="macts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn solid" id="thmSave" type="button">Lưu giao diện</button><button class="btn" id="thmUndo" type="button">Hoàn tác xem trước</button></div>
           <p class="hint" style="margin:10px 0 0" id="thmMsg"></p>
         </div>
+        <div class="panel pad step" id="pcpPanel">
+          <div class="ph"><h2>Điều khiển popup</h2><button class="btn" id="pcpReload" type="button">↻ Tải lại</button></div>
+          <p class="hint" style="margin:0 0 10px">Popup chúc mừng các ngày lễ và thông báo tùy chỉnh. Chọn loại, đặt chế độ, ngày hiện, lời chúc, ảnh và link; bấm “Lưu popup” để áp dụng cho mọi máy (lưu trong tab “Popup” của Google Sheet, cần Mã đồng bộ ở mục Kết nối Google Sheet). Nhiều popup cùng đến hạn sẽ hiện lần lượt.</p>
+          <div class="pcpg">
+            <label>Loại popup<select class="input" id="pcpType"><option value="xmas">🎄 Chúc mừng Giáng sinh</option><option value="newyear">🎆 Chúc mừng năm mới (Tết Dương lịch)</option><option value="tet">🧧 Chúc mừng Tết Nguyên đán</option><option value="giaiphong">🇻🇳 30/4 – Giải phóng miền Nam</option><option value="laodong">⚙️ 1/5 – Quốc tế Lao động</option><option value="quockhanh">🇻🇳 2/9 – Quốc khánh</option><option value="notice">📢 Thông báo tùy chỉnh</option></select></label>
+            <label>Chế độ<select class="input" id="pcpMode"><option value="auto">Tự động theo ngày (từ ngày – đến ngày)</option><option value="on">Luôn bật</option><option value="off">Tắt</option></select></label>
+            <label>Từ ngày<input class="input" type="date" id="pcpFrom"></label>
+            <label>Đến ngày<input class="input" type="date" id="pcpTo"></label>
+            <label>Tần suất hiện<select class="input" id="pcpFreq"><option value="day">Mỗi người 1 lần mỗi ngày</option><option value="once">Mỗi người chỉ 1 lần</option><option value="always">Mỗi lần mở trang</option></select></label>
+            <label>Tiêu đề<input class="input" type="text" id="pcpTitle" maxlength="60" placeholder="Để trống để dùng tiêu đề mặc định"></label>
+            <label class="pcpw">Nội dung / lời chúc<textarea class="input" id="pcpText" rows="3" maxlength="400" placeholder="Để trống để dùng lời chúc mặc định"></textarea></label>
+            <label>Link web khi bấm vào popup (tuỳ chọn)<input class="input" type="url" id="pcpLink" placeholder="https://…"></label>
+            <label>Chữ trên nút<input class="input" type="text" id="pcpBtn" maxlength="24" placeholder="Xem chi tiết"></label>
+            <div class="pcpw pcpimg"><span>Ảnh popup (thay cho hình minh họa mặc định)</span><div><img id="pcpImgPrev" alt="" hidden><div><input type="file" id="pcpImgFile" accept="image/png,image/jpeg,image/webp"><button class="btn" id="pcpImgDel" type="button">Dùng hình mặc định</button></div></div><input class="input" type="url" id="pcpImgUrl" placeholder="hoặc dán link ảnh https://… (ảnh lớn, giữ nguyên chất lượng)"><small id="pcpImgNote">Ảnh tải lên được thu nhỏ còn khoảng 600px để nhẹ và tải nhanh.</small></div>
+          </div>
+          <div class="macts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn solid" id="pcpSave" type="button">Lưu popup</button><button class="btn" id="pcpTest" type="button">👁 Xem thử</button></div>
+          <p class="hint" style="margin:10px 0 0" id="pcpMsg"></p>
+          <style>#pcpPanel .pcpg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}#pcpPanel label,#pcpPanel .pcpimg>span{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}#pcpPanel .pcpw{grid-column:1/-1}#pcpPanel .pcpimg>div{display:flex;gap:12px;align-items:center;margin:4px 0}#pcpPanel .pcpimg>div>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}#pcpImgPrev{width:96px;height:72px;object-fit:cover;border-radius:10px;border:1px solid #cfd8d4;background:#f3f6f5}#pcpImgNote{color:#667;font-weight:400}@media(max-width:700px){#pcpPanel .pcpg{grid-template-columns:1fr}}</style>
+        </div>
         <div class="panel pad step" id="remPanel">
           <div class="ph"><h2>Nhắc việc tự động</h2><button class="btn" id="remReload" type="button">↻ Tải lại</button></div>
           <p class="hint" style="margin:0 0 12px">Gần hạn nộp, hệ thống tự gửi email nhắc các đơn vị còn thiếu hồ sơ. Việc gửi do Apps Script chạy mỗi ngày (xem hướng dẫn bên dưới), không phụ thuộc có ai mở trang hay không.</p>
@@ -3599,6 +3618,59 @@ html body .podium .step .go{color:var(--cd)!important}
   el.textContent='· Dữ liệu cập nhật lúc '+st;el.style.color=h>6?'#ff9d92':h>2?'#ffd23f':'';el.style.fontWeight=h>2?'700':'';
   el.title=h>6?'Dữ liệu đã cũ (trên 6 giờ)':h>2?'Dữ liệu chưa được làm mới trên 2 giờ':'Dữ liệu mới'}
  paint();setInterval(paint,5000)})();
+</script>
+<script src="popups.js?v=20261211h" defer></script>
+<script>
+/* Điều khiển popup (Quản trị): cấu hình ở tab "Popup", ảnh tải lên ở tab "Popup anh" của Google Sheet; popups.js đọc và hiển thị */
+(function(){
+  var g=function(i){return document.getElementById(i)},H=document.documentElement,TAB='Popup',TABI='Popup anh';
+  var all={},imgs={},pend={},loaded=false,last='xmas';
+  var dflt=function(k){var T=window.__popupTypes;return T&&T[k]&&T[k].def||{mode:'auto',from:'',to:'',freq:'day'}};
+  var of=function(k){return Object.assign({title:'',text:'',link:'',btn:'',imgUrl:''},dflt(k),all[k]||{})};
+  var pm=function(t,bad){var m=g('pcpMsg');m.textContent=t||'';m.style.color=bad?'#b3261e':''};
+  var typ=function(){return g('pcpType').value};
+  function showPrev(k){var im=g('pcpImgPrev'),c=of(k),src=pend[k]!==undefined?pend[k]:(c.imgUrl||'');im.hidden=!src;if(src)im.src=src;g('pcpImgNote').textContent=(!src&&c.imgv&&pend[k]===undefined)?'Đang dùng ảnh đã tải lên trước đó.':'Ảnh tải lên được thu nhỏ còn khoảng 600px để nhẹ và tải nhanh.'}
+  function fill(k){var c=of(k);g('pcpMode').value=c.mode;g('pcpFrom').value=c.from;g('pcpTo').value=c.to;g('pcpFreq').value=c.freq;g('pcpTitle').value=c.title||'';g('pcpText').value=c.text||'';g('pcpLink').value=c.link||'';g('pcpBtn').value=c.btn||'';g('pcpImgUrl').value=c.imgUrl||'';g('pcpImgFile').value='';showPrev(k)}
+  function read(){var k=typ(),o=of(k),link=g('pcpLink').value.trim(),iu=g('pcpImgUrl').value.trim();
+    var c={mode:g('pcpMode').value,from:g('pcpFrom').value,to:g('pcpTo').value,freq:g('pcpFreq').value,title:g('pcpTitle').value.trim().slice(0,60),text:g('pcpText').value.trim().slice(0,400),link:/^https?:\/\//i.test(link)?link.slice(0,300):'',btn:g('pcpBtn').value.trim().slice(0,24),imgUrl:/^https:\/\//i.test(iu)?iu.slice(0,400):'',v:Date.now()};
+    if(o.imgv)c.imgv=o.imgv;return c}
+  function rowsOf(t){return window.jsonp&&sheetEndpoint()?jsonp(sheetEndpoint()+'?action=read&tab='+encodeURIComponent(t),9000).then(function(d){return d&&d.ok&&Array.isArray(d.rows)?d.rows:[]}):Promise.resolve([])}
+  async function load(){if(!(window.AUTH&&AUTH.isAdmin())){pm('Cần đăng nhập quản trị.',true);return}
+    pm('Đang tải…');try{var r=await rowsOf(TAB);all={};r.forEach(function(x){try{var o=JSON.parse(String(x[1]||''));if(o&&typeof o==='object')all[String(x[0])]=o}catch(_){}});loaded=true;last=typ();pend={};fill(last);pm('')}catch(e){pm('Không tải được cấu hình popup.',true)}}
+  function ensure(){if(!loaded&&H.classList.contains('is-admin')&&g('pcpPanel'))load()}
+  new MutationObserver(ensure).observe(H,{attributes:true,attributeFilter:['class']});setTimeout(ensure,2500);
+  g('pcpReload').onclick=load;
+  g('pcpType').onchange=function(){all[last]=read();last=typ();fill(last)};
+  g('pcpTest').onclick=function(){window.__popupPreview&&window.__popupPreview(typ(),read())};
+  g('pcpImgFile').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){
+      var w=im.width,h=im.height,sc=Math.min(1,600/Math.max(w,h)),q=.85,d='',cv=document.createElement('canvas');
+      for(var n=0;n<8;n++){cv.width=Math.max(1,Math.round(w*sc));cv.height=Math.max(1,Math.round(h*sc));var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(im,0,0,cv.width,cv.height);d=cv.toDataURL('image/jpeg',q);if(d.length<=46000)break;if(q>.55)q-=.1;else sc*=.8}
+      if(d.length>46000){pm('Ảnh quá phức tạp, hãy chọn ảnh khác hoặc dán link ảnh.',true);return}
+      pend[typ()]=d;g('pcpImgUrl').value='';showPrev(typ());pm('Đã chọn ảnh ('+Math.round(d.length*.75/1024)+' KB). Bấm “Lưu popup” để áp dụng.')};
+    im.onerror=function(){pm('Không đọc được ảnh này.',true)};im.src=rd.result};rd.readAsDataURL(f)};
+  g('pcpImgUrl').oninput=function(){if(this.value.trim()){delete pend[typ()];showPrev(typ())}};
+  g('pcpImgDel').onclick=function(){pend[typ()]='';g('pcpImgUrl').value='';g('pcpImgFile').value='';showPrev(typ());pm('Sẽ xóa ảnh tùy chỉnh khi bấm “Lưu popup”.')};
+  function send(ep,tab,headers,rows,tk){return fetch(ep,{method:'POST',mode:'no-cors',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({tab:tab,headers:headers,rows:rows,token:tk,idToken:AUTH.t(),source:'website-popup'})})}
+  g('pcpSave').onclick=async function(){
+    var ep=sheetEndpoint(),tk=(g('syncToken')&&g('syncToken').value.trim())||'',b=g('pcpSave');
+    if(!AUTH.isAdmin())return pm('Cần đăng nhập quản trị.',true);if(!ep)return pm('Chưa cấu hình URL Web App.',true);if(!tk)return pm('Nhập Mã đồng bộ ở mục Kết nối Google Sheet rồi lưu lại.',true);
+    if(!loaded)return pm('Hãy bấm “Tải lại” để lấy cấu hình hiện tại trước khi lưu.',true);
+    all[typ()]=read();
+    if(Object.keys(all).some(function(k){var c=all[k];return c&&c.mode==='auto'&&(!c.from||!c.to||c.from>c.to)}))return pm('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.',true);
+    b.disabled=true;pm('Đang lưu lên Google Sheet…');
+    try{
+      var pk=Object.keys(pend);
+      if(pk.length){var ir=await rowsOf(TABI),im={};ir.forEach(function(x){im[String(x[0])]=String(x[1]||'')});
+        pk.forEach(function(k){if(/^data:/.test(pend[k])){im[k]=pend[k];all[k]=Object.assign(of(k),all[k]||{},{imgUrl:'',imgv:Date.now()})}else{delete im[k];if(all[k])delete all[k].imgv}});
+        await send(ep,TABI,['Loại','Ảnh (data URL)'],Object.keys(im).map(function(k){return[k,im[k]]}),tk);await new Promise(function(r){setTimeout(r,1500)})}
+      var rows=Object.keys(all).map(function(k){return[k,JSON.stringify(all[k])]});
+      await send(ep,TAB,['Loại','Cấu hình (JSON)'],rows,tk);
+      var want=all[typ()].v,ok=false;
+      for(var i=0;i<4&&!ok;i++){await new Promise(function(r){setTimeout(r,i?1800:2200)});try{var r=await rowsOf(TAB);r.forEach(function(x){if(String(x[0])===typ()){try{if(JSON.parse(String(x[1])).v===want)ok=true}catch(_){}}})}catch(_){}}
+      if(ok){pend={};try{localStorage.removeItem('popup.cfg');Object.keys(all).forEach(function(k){localStorage.removeItem('popup.img.'+k)})}catch(_){}pm('Đã lưu popup. Các máy khác sẽ thấy khi tải lại trang.');showPrev(typ())}
+      else pm('Chưa lưu được. Kiểm tra Mã đồng bộ, đăng nhập quản trị và Apps Script (tab “Popup”, “Popup anh”), rồi thử lại.',true)
+    }catch(e){pm('Không lưu được: '+String(e&&e.message||e),true)}finally{b.disabled=false}};
+})();
 </script>
 </body>
 </html>
