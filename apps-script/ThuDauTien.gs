@@ -52,7 +52,9 @@ function ftSnapshot() {
     const last = sh.getLastRow();
     const cur = last > 1 ? sh.getRange(2, 1, last - 1, 4).getValues() : [];
     const at = {};
-    cur.forEach((r, i) => { if (String(r[0]) === ym) at[ftKey_(r[1])] = i; });
+    /* Sheet có thể tự đổi "2026-12" thành kiểu ngày: chuẩn hoá trước khi so, nếu không mỗi phút sẽ ghi trùng */
+    const ymOf = v => v instanceof Date ? Utilities.formatDate(v, ss.getSpreadsheetTimeZone(), 'yyyy-MM') : String(v).trim().slice(0, 7);
+    cur.forEach((r, i) => { const k = ftKey_(r[1]); if (ymOf(r[0]) === ym && !(k in at)) at[k] = i; });
 
     let changed = 0;
     vals.slice(dataFrom).forEach(r => {
@@ -72,7 +74,7 @@ function ftSnapshot() {
         if (ch) { sh.getRange(at[k] + 2, 3, 1, 2).setValues([[row[2], row[3]]]); changed++; }
       } else {
         const s = startNow ? t(h.s) : '', d = doneNow ? t(h.d) : '';
-        sh.appendRow([ym, name, s || d, d]);
+        sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setNumberFormat('@').setValues([[ym, name, s || d, d]]);
         changed++;
       }
     });
