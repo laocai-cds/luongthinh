@@ -22,7 +22,7 @@ function ftSnapshot() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return 'Đang bận';
   try {
-    const ss = SpreadsheetApp.getActive(), now = new Date();
+    const ss = typeof getSpreadsheet_ === 'function' ? getSpreadsheet_() : SpreadsheetApp.getActive(), now = new Date();
     const y = Number(Utilities.formatDate(now, FT.tz, 'yyyy')), mo = Number(Utilities.formatDate(now, FT.tz, 'M'));
     const src = ss.getSheetByName('Thang' + mo + (y === FT.y0 ? '' : '-' + y));
     if (!src) return 'Chưa có sheet tháng ' + mo;
