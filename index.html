@@ -1512,7 +1512,8 @@ async function loadSubs(){const ep=sheetEndpoint();if(!ep)return false;
     const H=d&&d.ok&&Array.isArray(d.headers)?d.headers.map(h=>String(h).trim()):[];const pi=H.indexOf('Đảng bộ cha'),ni=H.indexOf(KEYS.name)>=0?H.indexOf(KEYS.name):3;if(ni===3)H[3]=KEYS.name;
     let m={},per='';if(pi>=0&&ni>=0&&Array.isArray(d.rows)){d.rows.forEach(row=>{const o={};H.forEach((h,i)=>o[h]=row[i]==null?'':String(row[i]));const k=nkey(o['Đảng bộ cha']);if(!k||!o[KEYS.name])return;per=kyNorm(o['Kỳ'])||per;if(!(+String(o[KEYS.members]).replace(/[^\d.-]/g,'')>0))return;const L=m[k]=m[k]||[];if(L.some(z=>nkey(z[KEYS.name])===nkey(o[KEYS.name])))return;L.push(o)})}
     const sig=JSON.stringify(m)+per;if(sig===SUBS_KEY)return false;SUBS_KEY=sig;SUBS=m;SUBS_PERIOD=per;return true}catch(e){return false}}
-function mergeSubs(top){if(viewingPast()||(SUBS_PERIOD&&SUBS_PERIOD!==curKey()))return;top.forEach(r=>{const L=SUBS[nkey(nm(r))];if(L&&L.length&&!kidsMap.has(kfold(nm(r))))kidsMap.set(kfold(nm(r)),L.slice().sort((a,b)=>v(b,'progress')-v(a,'progress')))})}
+function mergeSubs(top){if(viewingPast()||(SUBS_PERIOD&&SUBS_PERIOD!==curKey()))return;top.forEach(r=>{const L=SUBS[nkey(nm(r))];if(L&&L.length&&!kidsMap.has(kfold(nm(r))))kidsMap.set(kfold(nm(r)),L.slice().sort((a,b)=>v(b,'progress')-v(a,'progress')||kidTime(r,a)-kidTime(r,b)))})}
+function kidTime(par,k){const m=viewKey&&viewingPast()?viewKey:curKey(),e=ftMap&&ftMap[m]&&ftMap[m][nkey(nm(par)+nm(k))],t=e?e[1]:NaN;return isNaN(t)?5e12:t}
 function applyView(){const src=viewingPast()?msnap[viewKey].rows:liveUnits;
   kidsMap=new Map();const top=[];src.forEach(r=>{const p=schoolParent(nm(r));if(p){if(!kidsMap.has(p))kidsMap.set(p,[]);kidsMap.get(p).push(r)}else top.push(r)});
   mergeSubs(top);units=[...top].sort((a,b)=>v(b,'progress')-v(a,'progress')||rankTime(a)-rankTime(b)||v(b,'paid')-v(a,'paid'));rankOf=new Map();units.forEach((r,i)=>rankOf.set(r,i+1));if(window.SITECFG)SITECFG.post()}
@@ -3487,7 +3488,7 @@ html body .heroline>div:nth-child(2){animation-delay:.08s}html body .heroline>di
     <div class="rkm-sum" id="rankSum"></div>
     <div class="rkm-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="rankQ" placeholder="Tìm tên đơn vị…" autocomplete="off" aria-label="Tìm tên đơn vị"><span id="rankCnt"></span><button type="button" class="rkm-clear" id="rankClr" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm" hidden>×</button></div>
     <div class="rkm-list" id="rankList"></div>
-    <p class="rkm-foot">Xếp theo tiến độ nộp đảng phí của từng đơn vị.</p>
+    <p class="rkm-foot">Xếp theo tiến độ; cùng 100% thì đơn vị hoàn thành sớm hơn đứng trước (⏱ giờ hoàn thành), trùng giờ thì xét số tiền đã nộp.</p>
   </div>
 </div>
 <style id="rankModalCss">/* Si Ma Cai: nút "Xem tiếp" và cửa sổ xếp hạng đơn vị */
@@ -3532,6 +3533,7 @@ html body .heroline>div:nth-child(2){animation-delay:.08s}html body .heroline>di
 .rkm-bar i b{display:block;height:100%;border-radius:7px;background:var(--c)}
 .rkm-bar em{flex:none;width:52px;text-align:right;font-style:normal;font-weight:800;font-size:13px;color:var(--c)}
 .rkm-ct{text-align:right;font-size:12.5px;color:var(--muted)}.rkm-ct b{color:var(--ink);font-size:13.5px}
+.rkm-at{font-weight:700;color:#b3261e;white-space:nowrap}
 .rkm-foot{margin:0;padding:10px 22px 14px;border-top:1px solid var(--rule);font-size:12.5px;color:var(--muted)}
 @media(max-width:560px){.rkm-row{grid-template-columns:30px minmax(0,1fr) 64px;gap:8px}.rkm-bar{grid-column:2/4;grid-row:2}.rkm-ct{grid-column:3;grid-row:1}}
 </style>
@@ -3545,13 +3547,15 @@ html body .heroline .kp-more:hover svg{transform:translateX(3px)}
 const C={complete:['#15803d','#f0fdf4'],partial:['#b45309','#fff7ed'],empty:['#b91c1c','#fef2f2']};
 const openRk=new Set();
 function rkTg(r){const n=kidsOf(r).length;if(!n)return '';return ` <button type="button" class="rk-tg" data-kid="${esc(kfold(nm(r)))}" aria-expanded="false">▸ ${n} chi bộ</button>`}
+/* giờ hoàn thành 100% hiện trong popup xếp hạng (par = đảng bộ cha nếu là chi bộ con) */
+function rkAt(r,par){const t=doneAtText(r,par);return /\d/.test(t)&&t.indexOf('<')<0?` · <b class="rkm-at">⏱ ${t}</b>`:''}
 function rkKids(r){return kidsOf(r).map(k=>{const c=cls(k),p=Math.max(0,Math.min(1,v(k,'progress'))),cc=C[c]||C.empty;
-  return `<div class="rkm-row kid" hidden data-kp="${esc(kfold(nm(r)))}" data-c="${c==='complete'||c==='partial'?c:'empty'}"><span class="rk" style="visibility:hidden">·</span><div class="rkm-nm"><span class="uname">└ ${esc(kidName(nm(k)))}</span><small>${esc(status(k)[0])} · ${money(v(k,'paid'))}</small></div><div class="rkm-bar" style="--c:${cc[0]}"><i><b style="width:${(p*100).toFixed(1)}%"></b></i><em>${pct(p)}</em></div><div class="rkm-ct"><b>${num(v(k,'paidCount'))}</b>/${num(v(k,'due'))}<br>đảng viên</div></div>`}).join('')}
+  return `<div class="rkm-row kid" hidden data-kp="${esc(kfold(nm(r)))}" data-c="${c==='complete'||c==='partial'?c:'empty'}"><span class="rk" style="visibility:hidden">·</span><div class="rkm-nm"><span class="uname">└ ${esc(kidName(nm(k)))}</span><small>${esc(status(k)[0])} · ${money(v(k,'paid'))}${rkAt(k,r)}</small></div><div class="rkm-bar" style="--c:${cc[0]}"><i><b style="width:${(p*100).toFixed(1)}%"></b></i><em>${pct(p)}</em></div><div class="rkm-ct"><b>${num(v(k,'paidCount'))}</b>/${num(v(k,'due'))}<br>đảng viên</div></div>`}).join('')}
 function open(){const L=units.filter(r=>v(r,'members')>0).sort((a,b)=>(rankOf.get(a)||999)-(rankOf.get(b)||999));
  const n={complete:0,partial:0,empty:0};L.forEach(r=>{const c=cls(r);n[c in n?c:'empty']++});
  document.getElementById('rankSum').innerHTML=[['complete','Hoàn thành'],['partial','Đang thu'],['empty','Chưa phát sinh']].map(([k,l])=>`<span data-g="${k}" role="button" tabindex="0" aria-pressed="false" title="Bấm để xem các đơn vị: ${l}" style="--c:${C[k][0]};--c-bg:${C[k][1]}">${l} <b>${n[k]}</b></span>`).join('');
  document.getElementById('rankList').innerHTML=L.map(r=>{const c=cls(r),col=(C[c]||C.empty)[0],p=Math.max(0,Math.min(1,v(r,'progress')));
-  return `<div class="rkm-row" data-c="${c==='complete'||c==='partial'?c:'empty'}" data-u="${units.indexOf(r)}" style="cursor:pointer">${rk(r)}<div class="rkm-nm"><span class="uname">${esc(nm(r))}</span>${rkTg(r)}<small>${esc(status(r)[0])} · ${money(v(r,'paid'))}</small></div><div class="rkm-bar" style="--c:${col}"><i><b style="width:${(p*100).toFixed(1)}%"></b></i><em>${pct(p)}</em></div><div class="rkm-ct"><b>${num(v(r,'paidCount'))}</b>/${num(v(r,'due'))}<br>đảng viên</div></div>`+rkKids(r)}).join('')||'<p class="empty">Chưa có số liệu đơn vị.</p>';
+  return `<div class="rkm-row" data-c="${c==='complete'||c==='partial'?c:'empty'}" data-u="${units.indexOf(r)}" style="cursor:pointer">${rk(r)}<div class="rkm-nm"><span class="uname">${esc(nm(r))}</span>${rkTg(r)}<small>${esc(status(r)[0])} · ${money(v(r,'paid'))}${rkAt(r)}</small></div><div class="rkm-bar" style="--c:${col}"><i><b style="width:${(p*100).toFixed(1)}%"></b></i><em>${pct(p)}</em></div><div class="rkm-ct"><b>${num(v(r,'paidCount'))}</b>/${num(v(r,'due'))}<br>đảng viên</div></div>`+rkKids(r)}).join('')||'<p class="empty">Chưa có số liệu đơn vị.</p>';
  openRk.clear();const q=document.getElementById('rankQ');q.value='';grp='';filt();
  M.classList.add('on');document.body.style.overflow='hidden';setTimeout(()=>q.focus(),30)}
 function fold(x){return String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d')}
