@@ -8,14 +8,25 @@ const full=r=>v(r,'due')>0&&v(r,'paidCount')>=v(r,'due');
 const kOf=(y,m)=>y+'-'+String(m).padStart(2,'0');
 const at=t=>{const d=new Date(t+7*36e5),p=n=>String(n).padStart(2,'0');return p(d.getUTCHours())+':'+p(d.getUTCMinutes())+' ngày '+p(d.getUTCDate())+'/'+p(d.getUTCMonth()+1)};
 
+/* tháng 1 mặc định mở tổng kết năm trước; từ tháng 2 mở năm hiện tại */
+const defYear=()=>{const d=new Date(),y=d.getFullYear();return d.getMonth()===0&&y>MONTH_Y0?y-1:y};
+/* loadMonthTab bỏ qua tháng có số giống hệt số hiện tại (đề phòng script trả nhầm tab mặc định). Tổng kết không được sót tháng:
+   thử đọc một tab không tồn tại, nếu script không trả nhầm thì nhận số của tab tháng đó. */
+const readTab=async t=>{try{const d=await jsonp(sheetEndpoint()+'?action=read&tab='+encodeURIComponent(t),12000);return d&&d.ok&&Array.isArray(d.headers)&&Array.isArray(d.rows)?matchUnits(d.headers,d.rows):null}catch(_){return undefined}};
+let probe=null;
+async function loadM(k){
+  if(await loadMonthTab(k))return;
+  const X=await readTab(monthTab(k));if(!X)return;
+  if(await(probe||(probe=readTab('Tab khong ton tai')))===null)extra[k]=X.next;else probe=null}
+const extra={};
 async function collect(y){
   const ck=curKey(),want=[];
   for(let m=1;m<=12;m++){const k=kOf(y,m);if(k<ck&&!msnap[k])want.push(k)}
-  await Promise.all(want.map(k=>loadMonthTab(k)));
+  await Promise.all(want.map(loadM));
   if(!ftMap)await ftLoad();
   const M=[];
   for(let m=1;m<=12;m++){const k=kOf(y,m);if(k>ck)break;
-    const R=k===ck?(dataSrc==='sheet'&&!liveStale?liveUnits:null):(msnap[k]?msnap[k].rows:null);
+    const R=k===ck?(dataSrc==='sheet'&&!liveStale?liveUnits:null):(msnap[k]?msnap[k].rows:extra[k]||null);
     if(!R||!sum(R,r=>v(r,'paidCount')))continue;
     const U=R.filter(r=>v(r,'due')>0),x={m,k,U,due:sum(U,r=>v(r,'due')),pd:sum(U,r=>v(r,'paidCount')),money:sum(R,r=>v(r,'paid')),done:U.filter(full).length,cur:k===ck};
     /* đơn vị xong sớm nhất: chỉ nêu khi giờ ghi nhận phân biệt được một đơn vị */
@@ -66,7 +77,7 @@ html body .tk-open{display:flex;align-items:center;justify-content:space-between
 .tk{position:fixed;inset:0;z-index:95;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}
 .tk-box{background:#fff;border-radius:14px;width:min(920px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden}
 .tk-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--lac-d);color:#fff}.tk-h h3{margin:0;font:700 1.15rem/1.3 var(--display);color:#fff}
-.tk-h button{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#ffffff26;color:#fff;font-size:20px;cursor:pointer}
+.tk-h select{margin-left:auto;min-height:40px;border:0;border-radius:8px;padding:0 10px;background:#fff;color:var(--lac-d);font-weight:700}.tk-h button{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:#ffffff26;color:#fff;font-size:20px;cursor:pointer}
 .tk-c{overflow:auto;padding:18px;overscroll-behavior:contain}.tk-c h4{margin:24px 0 8px;font:700 1rem var(--display);color:var(--lac-d)}.tk-c p{margin:0 0 10px}.tk .mu{color:var(--muted);font-size:13px}
 .tk-k{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tk-k div{background:var(--mist);border-radius:10px;padding:12px 14px}.tk-k small,.tk-k span{display:block;font-size:13px;color:var(--muted)}.tk-k b{display:block;font:800 1.4rem/1.3 var(--display);color:var(--lac)}
 .tk-b>div{display:grid;grid-template-columns:76px 1fr 120px;align-items:center;gap:2px 10px;margin-bottom:12px}.tk-b i{height:16px;background:var(--rule-2);border-radius:4px;overflow:hidden}.tk-b u{display:block;height:100%;background:var(--lac)}.tk-b b{text-align:right}.tk-b small{grid-column:2/4;color:var(--muted);font-size:13px}
@@ -78,24 +89,26 @@ document.head.appendChild(st);
 let last=null;
 async function open(){
   if(document.querySelector('.tk'))return;last=document.activeElement;
-  const y=new Date().getFullYear(),el=document.createElement('div');el.className='tk';
-  el.innerHTML='<div class="tk-box" role="dialog" aria-modal="true" aria-labelledby="tkT"><div class="tk-h"><h3 id="tkT">Tổng kết thu nộp đảng phí năm '+y+'</h3><button type="button" aria-label="Đóng">×</button></div><div class="tk-c" tabindex="0"><p>Đang tải số liệu các tháng…</p></div><div class="tk-f"><button type="button" disabled>In / Lưu PDF</button><button type="button" disabled>Tải Word</button></div></div>';
+  const cy=new Date().getFullYear(),el=document.createElement('div');el.className='tk';
+  el.innerHTML='<div class="tk-box" role="dialog" aria-modal="true" aria-labelledby="tkT"><div class="tk-h"><h3 id="tkT">Tổng kết thu nộp đảng phí</h3><select aria-label="Chọn năm">'+Array.from({length:Math.max(1,cy-MONTH_Y0+1)},(_,i)=>cy-i).map(z=>'<option value="'+z+'"'+(z===defYear()?' selected':'')+'>Năm '+z+'</option>').join('')+'</select><button type="button" aria-label="Đóng">×</button></div><div class="tk-c" tabindex="0"><p>Đang tải số liệu các tháng…</p></div><div class="tk-f"><button type="button" disabled>In / Lưu PDF</button><button type="button" disabled>Tải Word</button></div></div>';
   document.body.appendChild(el);const over=document.body.style.overflow;document.body.style.overflow='hidden';
   const close=()=>{el.remove();document.body.style.overflow=over;document.removeEventListener('keydown',key);if(location.hash==='#tongket')history.replaceState(null,'',location.pathname+location.search);if(last&&last.focus)last.focus()};
   const key=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',key);
   el.onclick=e=>{if(e.target===el)close()};const x=el.querySelector('.tk-h button');x.onclick=close;x.focus();
-  const body=el.querySelector('.tk-c');
+  const body=el.querySelector('.tk-c'),sel=el.querySelector('select'),[p,w]=el.querySelectorAll('.tk-f button');let run=0;
+  const load=async()=>{const y=+sel.value,me=++run;p.disabled=w.disabled=true;body.innerHTML='<p>Đang tải số liệu các tháng…</p>';
   try{
     for(let i=0;i<30&&dataSrc==='loading';i++)await new Promise(r=>setTimeout(r,500));
-    const D=await collect(y);
-    if(!D.M.length){body.innerHTML='<p>Chưa đọc được số liệu năm '+y+' từ Google Sheet. Kiểm tra mạng rồi mở lại.</p>';return}
+    const D=await collect(y);if(me!==run)return;
+    if(!D.M.length){body.innerHTML='<p>Chưa có số liệu năm '+y+' trên Google Sheet, hoặc chưa tải được. Chọn năm khác hoặc kiểm tra mạng rồi mở lại.</p>';return}
     body.innerHTML=view(D);
-    const [p,w]=el.querySelectorAll('.tk-f button');p.disabled=w.disabled=false;
+    p.disabled=w.disabled=false;
     w.onclick=()=>downloadFile('tong-ket-dang-phi-'+SLUG+'-'+y+'.doc','application/msword',doc(D));
     p.onclick=()=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';f.srcdoc=doc(D);f.onload=()=>{f.contentWindow.onafterprint=()=>f.remove();f.contentWindow.focus();f.contentWindow.print()};document.body.appendChild(f)};
     window.__tkDoc=()=>doc(D);
-  }catch(e){body.innerHTML='<p>Không tải được số liệu. Đóng cửa sổ rồi mở lại.</p>'}}
-const b=document.createElement('button');b.type='button';b.className='tk-open';b.innerHTML='<span><b>Tổng kết thu nộp đảng phí năm '+new Date().getFullYear()+'</b><small>Kết quả từng tháng, từng đơn vị; in hoặc tải Word</small></span><em>Xem</em>';b.onclick=open;
+  }catch(e){body.innerHTML='<p>Không tải được số liệu. Đóng cửa sổ rồi mở lại.</p>'}};
+  sel.onchange=load;load()}
+const b=document.createElement('button');b.type='button';b.className='tk-open';b.innerHTML='<span><b>Tổng kết thu nộp đảng phí năm '+defYear()+'</b><small>Kết quả từng tháng, từng đơn vị; in hoặc tải Word</small></span><em>Xem</em>';b.onclick=open;
 const t=document.getElementById('tabMonth');if(t)t.before(b);
 if(location.hash==='#tongket')setTimeout(open,300);
 addEventListener('hashchange',()=>{if(location.hash==='#tongket')open()});
