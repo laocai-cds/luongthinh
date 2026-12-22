@@ -1,6 +1,6 @@
 /* Tổng kết năm: popup tổng hợp các tháng có số liệu, in/PDF và Word. Mở nhanh bằng địa chỉ …/#tongket */
 (function(){
-const XA='Lương Thịnh',SLUG='luong-thinh';
+const XA=((document.title.match(/Đảng bộ xã (.+)$/)||[])[1]||'').trim(),SLUG=XA.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-');
 const fm=n=>num(n),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 /* tỷ lệ: 2 số lẻ, không làm tròn lên, trần 100% */
 const pc=(p,d)=>d>0?(Math.floor(Math.min(1,p/d)*1e4+1e-7)/100).toFixed(2).replace('.',',')+'%':'–';
@@ -19,22 +19,32 @@ async function loadM(k){
   const X=await readTab(monthTab(k));if(!X)return;
   if(await(probe||(probe=readTab('Tab khong ton tai')))===null)extra[k]=X.next;else probe=null}
 const extra={};
+/* giờ đạt 100% (tab "Thu đầu tiên", xã nào có mới dùng) */
+let ft=null;
+async function loadFt(){if(ft)return;const m={};
+  try{const d=await jsonp(sheetEndpoint()+'?action=read&tab='+encodeURIComponent('Thu đầu tiên'),12000);
+    if(d&&d.ok&&Array.isArray(d.rows))d.rows.forEach(r=>{const k=String(r[0]||'').trim().slice(0,7),f=String(r[3]||'').trim();if(!/^\d{4}-\d{2}$/.test(k))return;
+      const q=f.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/),t=q?Date.UTC(+q[1],q[2]-1,+q[3],q[4]-7,+q[5],+q[6]):Date.parse(f);if(!isNaN(t))(m[k]||(m[k]={}))[nkey(r[1])]=t});ft=m}catch(_){}}
+/* tính bằng chính applyView() và totals() của site, để đơn vị ẩn, đơn vị trùng, chi bộ con của trường… theo đúng quy tắc từng xã; xong trả lại như cũ */
+function calc(R,k){const a=liveUnits,b=viewKey,c=window.SITECFG,had=k in msnap,old=msnap[k];window.SITECFG=null;
+  try{if(k===curKey()){liveUnits=R;viewKey=null}else{msnap[k]={t:0,rows:R};viewKey=k}applyView();return{U:units.slice(),T:totals()}}
+  finally{liveUnits=a;viewKey=b;if(had)msnap[k]=old;else delete msnap[k];try{applyView()}finally{window.SITECFG=c}}}
 async function collect(y){
   const ck=curKey(),want=[];
   for(let m=1;m<=12;m++){const k=kOf(y,m);if(k<ck&&!msnap[k])want.push(k)}
   await Promise.all(want.map(loadM));
-  if(!ftMap)await ftLoad();
+  await loadFt();
   const M=[];
   for(let m=1;m<=12;m++){const k=kOf(y,m);if(k>ck)break;
     const R=k===ck?(dataSrc==='sheet'&&!liveStale?liveUnits:null):(msnap[k]?msnap[k].rows:extra[k]||null);
-    if(!R||!sum(R,r=>v(r,'paidCount')))continue;
-    const U=R.filter(r=>v(r,'due')>0),x={m,k,U,due:sum(U,r=>v(r,'due')),pd:sum(U,r=>v(r,'paidCount')),money:sum(R,r=>v(r,'paid')),done:U.filter(full).length,cur:k===ck};
+    if(!R)continue;const C=calc(R,k);if(!C.T.paidCount)continue;
+    const U=C.U.filter(r=>v(r,'due')>0||v(r,'paidCount')>0),x={m,k,U,due:C.T.due,pd:C.T.paidCount,money:C.T.paid,done:U.filter(full).length,cur:k===ck};
     /* đơn vị xong sớm nhất: chỉ nêu khi giờ ghi nhận phân biệt được một đơn vị */
-    const T=U.filter(full).map(r=>({n:nm(r),t:((ftMap&&ftMap[k]||{})[nkey(nm(r))]||[])[1]})).filter(z=>z.t&&!isNaN(z.t)).sort((a,b)=>a.t-b.t);
+    const T=U.filter(full).map(r=>({n:nm(r),t:(ft&&ft[k]||{})[nkey(nm(r))]})).filter(z=>z.t&&!isNaN(z.t)).sort((a,b)=>a.t-b.t);
     x.first=T.length&&(T.length===1||T[0].t<T[1].t)?T[0]:null;M.push(x)}
   const map=new Map();
-  M.forEach(x=>x.U.forEach(r=>{const key=nkey(nm(r));let o=map.get(key);if(!o)map.set(key,o={name:nm(r),by:{},done:0,months:0,money:0,firsts:0});
-    o.by[x.m]={p:v(r,'paidCount'),d:v(r,'due'),ok:full(r)};o.months++;if(full(r))o.done++;o.money+=v(r,'paid');if(x.first&&nkey(x.first.n)===key)o.firsts++}));
+  M.forEach(x=>{const seen={};x.U.forEach(r=>{const n0=nkey(nm(r)),key=n0+'#'+(seen[n0]=(seen[n0]||0)+1);let o=map.get(key);if(!o)map.set(key,o={name:nm(r),by:{},done:0,months:0,money:0,firsts:0});
+    o.by[x.m]={p:v(r,'paidCount'),d:v(r,'due'),ok:full(r)};o.months++;if(full(r))o.done++;o.money+=v(r,'paid');if(x.first&&nkey(x.first.n)===n0)o.firsts++})});
   const units=[...map.values()].sort((a,b)=>(a.months-a.done)-(b.months-b.done)||b.done-a.done||b.firsts-a.firsts||a.name.localeCompare(b.name,'vi'));
   return{y,M,units,allDone:units.filter(o=>o.done===M.length),miss:units.filter(o=>o.done<o.months),money:sum(M,x=>x.money),over:M.filter(x=>x.U.some(r=>v(r,'paidCount')>v(r,'due')))}}
 
@@ -73,7 +83,7 @@ function doc(D){
 
 const st=document.createElement('style');st.textContent=`
 html body .tk-open{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:8px 0 2px;padding:12px 14px;border:0;border-radius:10px;background:linear-gradient(90deg,#0b4f9c,#1976d2);color:#fff;text-align:left;cursor:pointer}
-.tk-open b{display:block;font:700 1rem/1.35 var(--display);color:#fff}.tk-open small{font-size:13px;color:#e3f0ff}.tk-open em{flex:none;font:700 13px var(--body);background:#fff;color:#0b4f9c;border-radius:8px;padding:7px 13px}
+.tk-open b{display:block;font:700 1rem/1.35 var(--display);color:#fff}.tk-open small{font-size:13px;color:#e3f0ff!important}.tk-open em{flex:none;font:700 13px var(--body);background:#fff;color:#0b4f9c;border-radius:8px;padding:7px 13px}
 .tk{position:fixed;inset:0;z-index:95;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}
 .tk-box{background:#fff;border-radius:14px;width:min(920px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden}
 .tk-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--lac-d);color:#fff}.tk-h h3{margin:0;font:700 1.15rem/1.3 var(--display);color:#fff}
