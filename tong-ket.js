@@ -72,8 +72,8 @@ function doc(D){
   +'</body></html>'}
 
 const st=document.createElement('style');st.textContent=`
-html body .tk-open{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;margin:0 0 20px;padding:14px 18px;border:0;border-radius:12px;background:linear-gradient(90deg,var(--lac-d),var(--lac));color:#fff;text-align:left;cursor:pointer}
-.tk-open b{display:block;font:700 1.05rem/1.35 var(--display)}.tk-open small{font-size:13px;color:#ffe9bd}.tk-open em{flex:none;font:700 13px var(--body);background:var(--gold);color:#4a1206;border-radius:8px;padding:8px 14px}
+html body .tk-open{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:8px 0 2px;padding:12px 14px;border:0;border-radius:10px;background:linear-gradient(90deg,#0b4f9c,#1976d2);color:#fff;text-align:left;cursor:pointer}
+.tk-open b{display:block;font:700 1rem/1.35 var(--display);color:#fff}.tk-open small{font-size:13px;color:#e3f0ff}.tk-open em{flex:none;font:700 13px var(--body);background:#fff;color:#0b4f9c;border-radius:8px;padding:7px 13px}
 .tk{position:fixed;inset:0;z-index:95;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px}
 .tk-box{background:#fff;border-radius:14px;width:min(920px,100%);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden}
 .tk-h{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:var(--lac-d);color:#fff}.tk-h h3{margin:0;font:700 1.15rem/1.3 var(--display);color:#fff}
@@ -88,7 +88,7 @@ document.head.appendChild(st);
 
 let last=null;
 async function open(){
-  if(document.querySelector('.tk'))return;last=document.activeElement;
+  if(document.querySelector('.tk'))return;last=document.getElementById('reportBtn');
   const cy=new Date().getFullYear(),el=document.createElement('div');el.className='tk';
   el.innerHTML='<div class="tk-box" role="dialog" aria-modal="true" aria-labelledby="tkT"><div class="tk-h"><h3 id="tkT">Tổng kết thu nộp đảng phí</h3><select aria-label="Chọn năm">'+Array.from({length:Math.max(1,cy-MONTH_Y0+1)},(_,i)=>cy-i).map(z=>'<option value="'+z+'"'+(z===defYear()?' selected':'')+'>Năm '+z+'</option>').join('')+'</select><button type="button" aria-label="Đóng">×</button></div><div class="tk-c" tabindex="0"><p>Đang tải số liệu các tháng…</p></div><div class="tk-f"><button type="button" disabled>In / Lưu PDF</button><button type="button" disabled>Tải Word</button></div></div>';
   document.body.appendChild(el);const over=document.body.style.overflow;document.body.style.overflow='hidden';
@@ -108,8 +108,9 @@ async function open(){
     window.__tkDoc=()=>doc(D);
   }catch(e){body.innerHTML='<p>Không tải được số liệu. Đóng cửa sổ rồi mở lại.</p>'}};
   sel.onchange=load;load()}
-const b=document.createElement('button');b.type='button';b.className='tk-open';b.innerHTML='<span><b>Tổng kết thu nộp đảng phí năm '+defYear()+'</b><small>Kết quả từng tháng, từng đơn vị; in hoặc tải Word</small></span><em>Xem</em>';b.onclick=open;
-const t=document.getElementById('tabMonth');if(t)t.before(b);
+/* nút trong cửa sổ "Tạo báo cáo" (openReportDialog gọi) */
+window.tkAddBtn=d=>{const b=document.createElement('button');b.type='button';b.className='tk-open';b.innerHTML='<span><b>Tổng kết năm '+defYear()+'</b><small>Kết quả từng tháng, từng đơn vị</small></span><em>Xem</em>';
+  b.onclick=()=>{d.remove();open()};d.querySelector('.rptclose').before(b)};
 if(location.hash==='#tongket')setTimeout(open,300);
 addEventListener('hashchange',()=>{if(location.hash==='#tongket')open()});
 })();
